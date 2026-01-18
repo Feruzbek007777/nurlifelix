@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual env
+venv/
+.env/
+.venv/
+
+# IDE
+.idea/
+.vscode/
+
+# DB & logs
+*.sqlite3
+database/*.sqlite3
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Optional: katta assetlar bo'lsa githubga qo'ymoqchi bo'lmasang
+# assets/videos/
+# assets/hujjatlar/
