@@ -5,19 +5,18 @@ from __future__ import annotations
 
 from telebot import types
 
+
 def subscription_kb(channels):
     kb = types.InlineKeyboardMarkup(row_width=1)
 
     for i, ch in enumerate(channels, start=1):
-        kb.add(types.InlineKeyboardButton(text=f"📢 Kanal {i}", url=ch.url))  # ✅ to'g'ri
+        kb.add(types.InlineKeyboardButton(text=f"📢 Kanal {i}", url=ch.url))
 
     kb.add(types.InlineKeyboardButton(text="✅ Tasdiqlash", callback_data="check_sub"))
     return kb
 
 
-
 def choose_rooms_kb(prefix: str) -> types.InlineKeyboardMarkup:
-    """prefix: 'plan' yoki 'price'"""
     kb = types.InlineKeyboardMarkup(row_width=2)
     kb.add(
         types.InlineKeyboardButton("2 xonali", callback_data=f"{prefix}_2"),
@@ -59,9 +58,14 @@ def back_to_main_kb(tag: str = "main") -> types.InlineKeyboardMarkup:
 
 
 def about_kb(channel_url: str, maps_url: str, contact: str) -> types.InlineKeyboardMarkup:
-    kb = types.InlineKeyboardMarkup(row_width=1)
-    kb.add(types.InlineKeyboardButton("📞 Aloqa uchun", url=f"https://t.me/{contact.lstrip('@')}"))
-    kb.add(types.InlineKeyboardButton("📍 Joylashuv", url=maps_url))
-    kb.add(types.InlineKeyboardButton("📢 Rasmiy kanal", url=channel_url))
-    kb.add(types.InlineKeyboardButton("⬅️ Ortga", callback_data="about_back_main"))
+    # ✅ 2x2 bo'lsin (4 ta button)
+    kb = types.InlineKeyboardMarkup(row_width=2)
+
+    btn_contact = types.InlineKeyboardButton("📞 Aloqa", url=f"https://t.me/{contact.lstrip('@')}")
+    btn_maps = types.InlineKeyboardButton("📍 Joylashuv", url=maps_url)
+    btn_channel = types.InlineKeyboardButton("📢 Kanal", url=channel_url)
+    btn_back = types.InlineKeyboardButton("⬅️ Ortga", callback_data="about_back_main")
+
+    kb.add(btn_contact, btn_maps)
+    kb.add(btn_channel, btn_back)
     return kb

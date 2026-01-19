@@ -29,7 +29,7 @@ BOT_TOKEN: str = "8487678163:AAFZh1DaCaWEggAxzzH_phjkrIG_avRFmg4"
 
 # Adminlar Telegram IDsi (raqam).
 # Masalan: {123456789, 987654321}
-ADMIN_IDS: set[int] = {123456789}
+ADMIN_IDS: set[int] = {6587587517, 5850984493}
 
 
 @dataclass(frozen=True)

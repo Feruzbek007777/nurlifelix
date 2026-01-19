@@ -12,8 +12,6 @@ from telebot import TeleBot, types
 from config import CHANNELS
 
 
-# --- Text content (edit here if needed) ---
-
 PROJECT_TEXT = (
     "✨ Har kunni tabiat bilan uyg‘un yashang\n"
     "✨ Bolalar va kattalar uchun ochiq sport hududi\n"
@@ -39,11 +37,19 @@ PLAN_3_TEXT = (
     "• Qolgan barcha ishlar tayyor bo‘ladi: gaz, suv, elektr, santexnika, pol qoplamalari"
 )
 
-PRICE_TEXT = (
-    "To‘lov shartlari:\n"
-    "• 100% to‘lov qilgan mijozlarimizga — **25% chegirma**, qo‘shimcha maxsus sovg‘alar.\n"
-    "• 50% oldindan to‘lov qilgan mijozlarimizga — **10% chegirma**, maxsus bonuslar.\n\n"
-    "Batafsil ma’lumot uchun bog‘laning."
+PRICE_TEXT = ("💳 To‘lov shartlari: \n"
+"• 💯 100% to‘lov qilgan mijozlarimizga — 🎉 25% chegirma, 🎁 qo‘shimcha maxsus sovg‘alar. \n"
+"• 💸 50% oldindan to‘lov qilgan mijozlarimizga — ✨ 10% chegirma, 🎊 maxsus bonuslar. \n"
+
+"📆 Bo‘lib to‘lash shartlari: \n"
+"• ⏳ 48 oyga bo‘lib to‘lash imkoniyati mavjud. \n"
+"• ❌ Penya va foizlarsiz. \n"
+
+"💰 Boshlang‘ich to‘lov: \n"
+"• 🔑 Atigi 20% boshlang‘ich to‘lov bilan uy xarid qilish mumkin. \n"
+
+"🏡 Qo‘shimcha imkoniyatlar: \n"
+"• ⭐️ Barcha uylarimiz ushbu qulay shartlar asosida taklif etiladi. \n"
 )
 
 CONSTRUCTION_CAPTION = (
@@ -69,37 +75,27 @@ def is_valid_name(name: str) -> bool:
 
 
 def normalize_phone(raw: str) -> str | None:
-    """Return phone in +998XXXXXXXXX format."""
     s = (raw or "").strip().replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
     if s.startswith("998") and not s.startswith("+"):
         s = "+" + s
     if _PHONE_RE.match(s):
-        # +998XXXXXXXXX ko'rinishiga keltiramiz
         if not s.startswith("+"):
             s = "+" + s
         return s
     return None
 
 
-# --- Kanalga obuna tekshiruvi (ChannelConfig list) ---
+# --- Kanalga obuna tekshiruvi ---
 
 def check_subscriptions(bot, user_id: int):
-    """
-    CHANNELS: list[ChannelConfig]
-    Private kanal -> chat_id bilan tekshiradi
-    Public kanal -> username bo'lsa @username bilan tekshiradi
-    """
     for ch in CHANNELS:
         chat_id = None
 
-        # 1) Private kanal uchun eng ishonchli
         if getattr(ch, "chat_id", None):
             chat_id = ch.chat_id
-            # chat_id minus bo'lishi shart; musbat bo'lsa minus qilib yuboramiz
             if isinstance(chat_id, int) and chat_id > 0:
                 chat_id = -chat_id
 
-        # 2) Public kanal uchun username
         if chat_id is None and getattr(ch, "username", None):
             uname = str(ch.username).strip()
             if uname and not uname.startswith("@"):
@@ -115,7 +111,6 @@ def check_subscriptions(bot, user_id: int):
             if member.status in ("left", "kicked"):
                 return False, f"❌ {ch.name} kanaliga obuna bo'ling."
         except Exception:
-            # Bu yerga: chat_id xato / bot admin emas / kanal topilmadi va h.k. ham tushadi
             return False, f"❌ {ch.name} kanalini tekshirib bo'lmadi. Botni kanalda admin qiling."
 
     return True, None
@@ -127,7 +122,6 @@ ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 
 
 def _first_file(folder: Path, exts: tuple[str, ...]) -> Path | None:
-    """Folder ichidan birinchi mos faylni topadi (nomi qanday bo'lsa ham)."""
     if not folder.exists():
         return None
     for p in sorted(folder.iterdir()):
@@ -137,7 +131,6 @@ def _first_file(folder: Path, exts: tuple[str, ...]) -> Path | None:
 
 
 def _find_folder_case_insensitive(parent: Path, name_lower: str) -> Path | None:
-    """assets/hujjatlar/Ekologiya kabi katta-kichik farqini ignore qilib topadi."""
     if not parent.exists():
         return None
     for d in parent.iterdir():
@@ -150,13 +143,12 @@ def project_images() -> list[Path]:
     folder = ASSETS_DIR / "images"
     paths: list[Path] = []
     for i in range(1, 8):
-        # accept jpg/png/webp
         for ext in (".jpg", ".jpeg", ".png", ".webp"):
             p = folder / f"image{i}{ext}"
             if p.exists():
                 paths.append(p)
                 break
-    # if naming not exact, fallback: take first 7 images in folder
+
     if len(paths) < 7 and folder.exists():
         extras = [
             p for p in sorted(folder.iterdir())
@@ -169,6 +161,7 @@ def project_images() -> list[Path]:
                 paths.append(p)
             if len(paths) >= 7:
                 break
+
     return paths[:7]
 
 
@@ -179,31 +172,21 @@ def plan_image(rooms: int) -> Path | None:
         p = folder / f"{stem}{ext}"
         if p.exists():
             return p
-    # fallback first image
     return _first_file(folder, (".jpg", ".jpeg", ".png", ".webp"))
 
 
 def docs_pdf(category: str) -> Path | None:
-    """
-    Sende pdf nomlari har xil.
-    Shu funksiya category papkasini topib, ichidan birinchi .pdf ni yuboradi.
-
-    category lar: 'ses', 'ekologiya', 'elektr', 'kadastr', 'sayxun'
-    Sende: Ekologiya (katta E) bo'lgani uchun case-insensitive qidiramiz.
-    """
     base = ASSETS_DIR / "hujjatlar"
     cat = (category or "").strip().lower()
     if not cat:
         return None
 
-    # 1) direct
     folder = base / cat
     if folder.exists():
         p = _first_file(folder, (".pdf",))
         if p:
             return p
 
-    # 2) case-insensitive
     alt = _find_folder_case_insensitive(base, cat)
     if alt:
         p = _first_file(alt, (".pdf",))
@@ -215,27 +198,77 @@ def docs_pdf(category: str) -> Path | None:
 
 # --- Sending helpers ---
 
-def send_album_photos(bot: TeleBot, chat_id: int, paths: Iterable[Path]) -> bool:
-    """Send list of photos as one media group. Returns True if sent."""
+def send_album_photos(bot: TeleBot, chat_id: int, paths: Iterable[Path], caption_text: str = "") -> bool:
+    """Try media_group; if fails, fallback to at least first photo."""
     paths = [p for p in list(paths) if p and p.exists()]
     if not paths:
         bot.send_message(chat_id, "Hozircha rasmlar yuklanmagan.")
         return False
 
-    medias: list[types.InputMediaPhoto] = []
     files = []
     try:
-        for p in paths:
+        medias: list[types.InputMediaPhoto] = []
+        for idx, p in enumerate(paths):
             f = open(p, "rb")
             files.append(f)
-            medias.append(types.InputMediaPhoto(f))
+            inp = types.InputFile(f)
+            m = types.InputMediaPhoto(inp)
+            if idx == 0 and caption_text:
+                m.caption = caption_text
+            medias.append(m)
+
         bot.send_media_group(chat_id, medias)
         return True
+
     except Exception:
-        bot.send_message(chat_id, "Rasmlarni yuborishda xatolik. (assets/images) ni tekshiring.")
-        return False
+        # ✅ fallback: hech bo'lmasa 1-rasm chiqsin
+        try:
+            with open(paths[0], "rb") as f0:
+                bot.send_photo(chat_id, f0, caption=caption_text or None)
+            for p in paths[1:]:
+                with open(p, "rb") as fx:
+                    bot.send_photo(chat_id, fx)
+            return True
+        except Exception:
+            bot.send_message(chat_id, "Rasmlarni yuborishda xatolik. (assets/images) ni tekshiring.")
+            return False
+
     finally:
         for f in files:
+            try:
+                f.close()
+            except Exception:
+                pass
+
+
+
+def send_images_album(bot, chat_id: int, paths: Iterable[Path], caption_text: str = "") -> bool:
+    """
+    2..10 ta rasmni BIRTA ALBOM (media_group) qilib yuboradi.
+    caption faqat 1-rasmga qo'yiladi (Telegram shunaqa).
+    """
+    paths = [p for p in list(paths) if p and Path(p).exists()]
+    if not paths:
+        bot.send_message(chat_id, "Hozircha rasmlar yuklanmagan. (assets/images) ni tekshiring.")
+        return False
+
+    media: list[types.InputMediaPhoto] = []
+    opened_files = []
+    try:
+        for i, p in enumerate(paths[:10]):  # Telegram limit: 10 ta
+            f = open(p, "rb")
+            opened_files.append(f)
+            if i == 0 and caption_text:
+                media.append(types.InputMediaPhoto(f, caption=caption_text))
+            else:
+                media.append(types.InputMediaPhoto(f))
+        bot.send_media_group(chat_id, media)
+        return True
+    except Exception as e:
+        bot.send_message(chat_id, f"Rasmlarni albom qilib yuborishda xatolik: {e}")
+        return False
+    finally:
+        for f in opened_files:
             try:
                 f.close()
             except Exception:
@@ -265,7 +298,6 @@ def send_pdf(bot: TeleBot, chat_id: int, path: Path | None, caption: str = "", r
 
 
 def send_construction_videos_from_file_ids(bot: TeleBot, chat_id: int, file_ids: list[str]) -> bool:
-    """Send 4 videos (file_id) as media group."""
     try:
         medias = [types.InputMediaVideo(fid) for fid in file_ids]
         bot.send_media_group(chat_id, medias)
