@@ -16,14 +16,11 @@ BTN_ABOUT = "ℹ️ Biz haqimizda"
 def user_main_menu() -> types.ReplyKeyboardMarkup:
     kb = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
     kb.add(
-        types.KeyboardButton(BTN_PROJECT),
-        types.KeyboardButton(BTN_PLAN),
-        types.KeyboardButton(BTN_PRICE),
         types.KeyboardButton(BTN_DOCS),
-        types.KeyboardButton(BTN_PROCESS),
         types.KeyboardButton(BTN_ABOUT),
     )
     return kb
+
 
 
 # Registration: request contact

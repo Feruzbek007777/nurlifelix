@@ -51,6 +51,22 @@ def init_db() -> None:
         """
     )
 
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS webinar_state (
+            telegram_id INTEGER PRIMARY KEY,
+            chosen_time TEXT,
+            event_date TEXT,
+            onboarding_step INTEGER DEFAULT 0,
+            remind_60_sent INTEGER DEFAULT 0,
+            remind_5_sent INTEGER DEFAULT 0,
+            start_sent INTEGER DEFAULT 0,
+            created_at TEXT,
+            updated_at TEXT
+        )
+        """
+    )
     conn.commit()
     conn.close()
 
@@ -186,3 +202,95 @@ def count_where(where_sql: str, params: tuple = ()) -> int:
     row = cur.fetchone()
     conn.close()
     return int(row[0]) if row else 0
+
+
+# =========================
+# Webinar helpers (one-shot)
+# =========================
+
+def get_webinar_state(telegram_id: int) -> dict[str, Any] | None:
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM webinar_state WHERE telegram_id = ?", (telegram_id,))
+    row = cur.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def ensure_webinar_row(telegram_id: int, now_iso: str) -> None:
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        INSERT OR IGNORE INTO webinar_state (telegram_id, created_at, updated_at)
+        VALUES (?, ?, ?)
+        """,
+        (telegram_id, now_iso, now_iso),
+    )
+    conn.commit()
+    conn.close()
+
+
+def set_webinar_choice_if_empty(telegram_id: int, chosen_time: str, event_date: str, now_iso: str) -> bool:
+    """Set chosen time only if not already chosen. Returns True if set."""
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        UPDATE webinar_state
+        SET chosen_time = ?, event_date = ?,
+            onboarding_step = CASE WHEN onboarding_step < 1 THEN 1 ELSE onboarding_step END,
+            updated_at = ?
+        WHERE telegram_id = ? AND (chosen_time IS NULL OR chosen_time = '')
+        """,
+        (chosen_time, event_date, now_iso, telegram_id),
+    )
+    changed = cur.rowcount > 0
+    conn.commit()
+    conn.close()
+    return changed
+
+
+def set_onboarding_step(telegram_id: int, step: int, now_iso: str) -> None:
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(
+        "UPDATE webinar_state SET onboarding_step = ?, updated_at = ? WHERE telegram_id = ?",
+        (int(step), now_iso, telegram_id),
+    )
+    conn.commit()
+    conn.close()
+
+
+def mark_reminder_sent(telegram_id: int, which: str, now_iso: str) -> None:
+    col = {
+        "60": "remind_60_sent",
+        "5": "remind_5_sent",
+        "start": "start_sent",
+    }.get(which)
+    if not col:
+        return
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(f"UPDATE webinar_state SET {col} = 1, updated_at = ? WHERE telegram_id = ?", (now_iso, telegram_id))
+    conn.commit()
+    conn.close()
+
+
+def list_pending_webinars() -> list[dict[str, Any]]:
+    """Rows for users that have chosen_time and start_sent not set; excludes blocked."""
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT ws.*
+        FROM webinar_state ws
+        JOIN users u ON u.telegram_id = ws.telegram_id
+        WHERE u.is_blocked = 0
+          AND ws.chosen_time IS NOT NULL AND ws.chosen_time != ''
+          AND (ws.start_sent IS NULL OR ws.start_sent = 0)
+        """
+    )
+    rows = cur.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]

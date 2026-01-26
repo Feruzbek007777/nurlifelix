@@ -69,3 +69,29 @@ def about_kb(channel_url: str, maps_url: str, contact: str) -> types.InlineKeybo
     kb.add(btn_contact, btn_maps)
     kb.add(btn_channel, btn_back)
     return kb
+
+
+# =========================
+# Webinar flow inline buttons
+# =========================
+
+def webinar_time_kb() -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    kb.add(
+        types.InlineKeyboardButton("🕗 20:00 da", callback_data="webinar_time_20"),
+        types.InlineKeyboardButton("🕘 21:00 da", callback_data="webinar_time_21"),
+    )
+    return kb
+
+
+def webinar_ready_kb(step: int = 1) -> types.InlineKeyboardMarkup:
+    data = "webinar_ready_1" if int(step) == 1 else "webinar_ready_2"
+    kb = types.InlineKeyboardMarkup()
+    kb.add(types.InlineKeyboardButton("💪 TAYYORMAN", callback_data=data))
+    return kb
+
+
+def webinar_join_kb(url: str) -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup()
+    kb.add(types.InlineKeyboardButton("✅ EFIRGA KIRISH", url=url))
+    return kb

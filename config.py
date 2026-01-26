@@ -25,7 +25,7 @@ from typing import Optional
 # =====================
 
 # @BotFather bergan token
-BOT_TOKEN: str = "8487678163:AAFZh1DaCaWEggAxzzH_phjkrIG_avRFmg4"
+BOT_TOKEN: str = "7792376664:AAF50CSdzA4gmkUCqd0fjPoQ4HJ88-DxbgM"
 
 # Adminlar Telegram IDsi (raqam).
 # Masalan: {123456789, 987654321}

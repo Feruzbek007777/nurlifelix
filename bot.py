@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 import logging
+import threading
 from pathlib import Path
 
 import telebot
 
 from config import BOT_TOKEN
 from database.database import init_db
+from utils.reminder_worker import reminder_loop
 
 
 # --- logging ---
@@ -43,5 +45,13 @@ from admin import callbacks as _admin_callbacks  # noqa: F401
 
 
 def run() -> None:
+    # Background reminders worker (daemon)
+    try:
+        t = threading.Thread(target=reminder_loop, args=(bot,), daemon=True)
+        t.start()
+        logger.info("Reminder worker started")
+    except Exception:
+        logger.exception("Failed to start reminder worker")
+
     logger.info("Bot started polling")
     bot.infinity_polling(skip_pending=True, timeout=30, long_polling_timeout=30)

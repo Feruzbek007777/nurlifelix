@@ -7,14 +7,14 @@ Text messages are handled in user/text_handlers.py
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from telebot import types
 
 from bot import bot
 from config import TIMEZONE
-from database.database import upsert_user, is_registered
+from database.database import upsert_user, is_registered, ensure_webinar_row, get_webinar_state, set_webinar_choice_if_empty, set_onboarding_step
 from keyboards.inline import (
     choose_rooms_kb,
     back_to_rooms_kb,
@@ -32,7 +32,7 @@ from user.helper import (
     docs_pdf,
     send_pdf,
 )
-from user.text_handlers import show_main_menu, start_registration
+from user.text_handlers import show_main_menu, start_registration, show_webinar_time_choice, show_webinar_booking, show_webinar_step1, show_webinar_final, _now_iso
 
 
 def _now_iso() -> str:
@@ -77,7 +77,22 @@ def cb_subscription_check(call: types.CallbackQuery) -> None:
 
     # ✅ registered -> menu, else start registration flow (single instance)
     if is_registered(user_id):
-        show_main_menu(chat_id)
+        try:
+            ensure_webinar_row(user_id, _now_iso())
+            st = get_webinar_state(user_id) or {}
+        except Exception:
+            st = {}
+        chosen = (st.get("chosen_time") or "").strip()
+        step = int(st.get("onboarding_step") or 0)
+        if not chosen:
+            show_webinar_time_choice(chat_id)
+        else:
+            if step < 2:
+                show_webinar_booking(chat_id, chosen)
+            elif step < 3:
+                show_webinar_step1(chat_id)
+            else:
+                show_main_menu(chat_id)
     else:
         # start_registration must manage lock/next_step itself
         start_registration(chat_id, user_id)
@@ -220,3 +235,93 @@ def cb_back_generic(call: types.CallbackQuery) -> None:
     _track_cb(call)
     safe_delete(bot, call.message.chat.id, call.message.message_id)
     show_main_menu(call.message.chat.id)
+
+
+# =========================
+# Webinar flow callbacks
+# =========================
+
+def _tomorrow_date_str() -> str:
+    now = datetime.now(ZoneInfo(TIMEZONE))
+    tomorrow = (now.date() + timedelta(days=1))
+    return tomorrow.strftime("%Y-%m-%d")
+
+
+@bot.callback_query_handler(func=lambda c: (c.data or "") in {"webinar_time_20", "webinar_time_21"})
+@throttle("webinar_time")
+def cb_webinar_time(call: types.CallbackQuery) -> None:
+    _track_cb(call)
+    chat_id = call.message.chat.id
+    uid = call.from_user.id
+
+    if not is_registered(uid):
+        _answer_cb(call, "Avval /start bosing.", alert=True)
+        return
+
+    # Ensure row exists
+    try:
+        ensure_webinar_row(uid, _now_iso())
+    except Exception:
+        pass
+
+    chosen = "20:00" if (call.data or "") == "webinar_time_20" else "21:00"
+    ok = False
+    try:
+        ok = set_webinar_choice_if_empty(uid, chosen, _tomorrow_date_str(), _now_iso())
+    except Exception:
+        ok = False
+
+    if not ok:
+        _answer_cb(call, "Siz allaqachon vaqt tanlagansiz ✅", alert=True)
+        return
+
+    _answer_cb(call, "✅ Joy band qilindi")
+    safe_delete(bot, chat_id, call.message.message_id)
+    show_webinar_booking(chat_id, chosen)
+
+
+@bot.callback_query_handler(func=lambda c: (c.data or "") in {"webinar_ready_1", "webinar_ready_2"})
+@throttle("webinar_ready")
+def cb_webinar_ready(call: types.CallbackQuery) -> None:
+    _track_cb(call)
+    chat_id = call.message.chat.id
+    uid = call.from_user.id
+
+    if not is_registered(uid):
+        _answer_cb(call, "Avval /start bosing.", alert=True)
+        return
+
+    # Ensure row exists
+    try:
+        ensure_webinar_row(uid, _now_iso())
+        st = get_webinar_state(uid) or {}
+    except Exception:
+        st = {}
+
+    chosen = (st.get("chosen_time") or "").strip()
+    if not chosen:
+        _answer_cb(call, "Avval vaqtni tanlang.", alert=True)
+        safe_delete(bot, chat_id, call.message.message_id)
+        show_webinar_time_choice(chat_id)
+        return
+
+    data = call.data or ""
+    _answer_cb(call, "✅")
+
+    safe_delete(bot, chat_id, call.message.message_id)
+
+    if data == "webinar_ready_1":
+        try:
+            set_onboarding_step(uid, 2, _now_iso())
+        except Exception:
+            pass
+        show_webinar_step1(chat_id)
+        return
+
+    if data == "webinar_ready_2":
+        try:
+            set_onboarding_step(uid, 3, _now_iso())
+        except Exception:
+            pass
+        show_webinar_final(chat_id)
+        return

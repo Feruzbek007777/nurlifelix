@@ -54,8 +54,18 @@ def cmd_videos(message: types.Message) -> None:
     bot.send_message(message.chat.id, "1-video ni yuboring (oddiy video). Bekor qilish: /cancel")
 
 
+
+@bot.message_handler(commands=['efirvideo'])
+def cmd_efirvideo(message: types.Message) -> None:
+    if not is_admin(message.from_user.id):
+        return
+    cancel_video_flow(message.from_user.id)
+    _mode[message.from_user.id] = "await_webinar_help_video"
+    bot.send_message(message.chat.id, "Webinar uchun video-qo‘llanmani yuboring (oddiy video). Bekor qilish: /cancel")
+
+
 @bot.message_handler(
-    func=lambda m: is_admin(m.from_user.id) and (_mode.get(m.from_user.id) in {"await_start_video_note", "await_construction_videos"}),
+    func=lambda m: is_admin(m.from_user.id) and (_mode.get(m.from_user.id) in {"await_start_video_note", "await_construction_videos", "await_webinar_help_video"}),
     content_types=['video_note', 'video', 'text']
 )
 def video_inputs(message: types.Message) -> None:
@@ -71,6 +81,17 @@ def video_inputs(message: types.Message) -> None:
         set_setting("start_video_note", message.video_note.file_id)  # overwrite
         cancel_video_flow(message.from_user.id)
         bot.send_message(message.chat.id, "✅ Saqlandi! /start bosilganda shu dumaloq video chiqadi.", reply_markup=admin_menu())
+        return
+
+
+    # 1b) webinar help video (oddiy video)
+    if mode == "await_webinar_help_video":
+        if message.content_type != "video":
+            bot.send_message(message.chat.id, "Iltimos, oddiy video yuboring (video). Bekor qilish: /cancel")
+            return
+        set_setting("webinar_help_video", message.video.file_id)  # overwrite
+        cancel_video_flow(message.from_user.id)
+        bot.send_message(message.chat.id, "✅ Saqlandi! Webinar boshlanganda shu video qo‘llanma yuboriladi.", reply_markup=admin_menu())
         return
 
     # 2) 4 videos wizard
