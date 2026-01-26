@@ -56,7 +56,6 @@ WEBINAR_INTRO_CAPTION = (
 WEBINAR_BOOKING_TEMPLATE = (
     "📌 Ertaga {time} da boshlanadigan Efirda bepul qatnashish uchun joy band qildingiz!\n\n"
     "⚠️ Bu imkoniyat qayta bo‘lmasligi mumkin, shuning uchun telefoningizga hoziroq eslatma (budilnik) qo‘ying!\n\n"
-    "Endi esa kiritgan ma’lumotlaringizdan foydalanib, Siz uchun Ozish rejasini tuzamiz.\n\n"
     "Tayyormisiz? Bildiring👇"
 )
 
